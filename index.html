@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuluçka Makinesi</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0f11;
+    --surface: #16181c;
+    --surface2: #1e2026;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0ede8;
+    --muted: #6b6f7a;
+    --accent: #e8c37a;
+    --accent2: #7ac3e8;
+    --green: #6de0a0;
+    --red: #e87a7a;
+    --orange: #e8a87a;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 2rem;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 10;
+  }
+
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar h1 { font-size: 16px; font-weight: 600; letter-spacing: 0.02em; }
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 100px;
+  }
+
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .day-badge {
+    font-family: var(--mono); font-size: 11px; color: var(--accent);
+    background: rgba(232,195,122,0.08); border: 1px solid rgba(232,195,122,0.2);
+    padding: 5px 12px; border-radius: 100px;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    min-height: calc(100vh - 65px);
+  }
+
+  .left {
+    padding: 2rem;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 1.5rem;
+  }
+
+  .right {
+    padding: 2rem 1.5rem;
+    display: flex; flex-direction: column; gap: 1.5rem;
+  }
+
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .metric-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.25rem 1.5rem;
+    position: relative; overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .metric-card::before {
+    content:''; position:absolute; top:0; left:0; right:0;
+    height:2px; border-radius:14px 14px 0 0;
+  }
+
+  .metric-card.temp::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .metric-card.hum::before  { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .metric-card.motor::before { background: linear-gradient(90deg, var(--green), transparent); }
+  .metric-card:nth-child(1){animation-delay:0.05s}
+  .metric-card:nth-child(2){animation-delay:0.10s}
+  .metric-card:nth-child(3){animation-delay:0.15s}
+
+  .metric-label {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px;
+  }
+
+  .metric-value {
+    font-family: var(--mono); font-size: 38px;
+    font-weight: 500; line-height: 1; margin-bottom: 4px;
+  }
+
+  .metric-card.temp .metric-value { color: var(--accent); }
+  .metric-card.hum  .metric-value { color: var(--accent2); }
+  .metric-card.motor .metric-value { color: var(--green); font-size: 22px; margin-top: 8px; }
+  .metric-unit { font-size: 16px; opacity: 0.5; margin-left: 2px; }
+
+  .metric-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .metric-sub span { color: var(--green); }
+
+  .chart-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.5rem; flex: 1;
+    animation: fadeUp 0.4s 0.2s ease both;
+  }
+
+  .section-header {
+    display: flex; align-items: center;
+    justify-content: space-between; margin-bottom: 1.25rem;
+  }
+
+  .section-title { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+
+  .legend { display: flex; gap: 14px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  .chart-wrap svg { width: 100%; height: 180px; display: block; }
+
+  .progress-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.5rem;
+    animation: fadeUp 0.4s 0.25s ease both;
+  }
+
+  .prog-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .prog-row:last-child { margin-bottom: 0; }
+  .prog-label { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 80px; flex-shrink: 0; }
+  .prog-track { flex: 1; height: 5px; background: var(--surface2); border-radius: 10px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 10px; }
+  .prog-val { font-family: var(--mono); font-size: 11px; width: 42px; text-align: right; flex-shrink: 0; }
+
+  .cam-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    animation: fadeUp 0.4s 0.1s ease both;
+  }
+
+  .cam-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 1.25rem; border-bottom: 1px solid var(--border);
+  }
+
+  .rec-badge { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10px; color: var(--red); }
+  .rec-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: pulse 1.2s ease-in-out infinite; }
+
+  .cam-body {
+    width: 100%; aspect-ratio: 4/3; background: #0a0b0d;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px; position: relative;
+  }
+
+  .cam-body svg { opacity: 0.18; }
+  .cam-offline-text { font-family: var(--mono); font-size: 11px; color: var(--muted); opacity: 0.6; }
+
+  .cam-corner { position: absolute; width: 16px; height: 16px; border-color: rgba(255,255,255,0.15); border-style: solid; }
+  .cam-corner.tl { top:10px; left:10px; border-width:1px 0 0 1px; }
+  .cam-corner.tr { top:10px; right:10px; border-width:1px 1px 0 0; }
+  .cam-corner.bl { bottom:10px; left:10px; border-width:0 0 1px 1px; }
+  .cam-corner.br { bottom:10px; right:10px; border-width:0 1px 1px 0; }
+
+  .info-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.25rem;
+    animation: fadeUp 0.4s 0.15s ease both;
+  }
+
+  .info-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .info-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .info-row:first-child { padding-top: 0; }
+  .info-key { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .info-val { font-family: var(--mono); font-size: 11px; }
+  .info-val.ok  { color: var(--green); }
+  .info-val.warn { color: var(--orange); }
+  .info-val.bad  { color: var(--red); }
+
+  .log-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.25rem; flex: 1;
+    animation: fadeUp 0.4s 0.2s ease both;
+  }
+
+  .log-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 10px; }
+  .log-lines { display: flex; flex-direction: column; gap: 5px; }
+  .log-line { display: flex; gap: 10px; font-family: var(--mono); font-size: 10px; line-height: 1.5; }
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-msg  { color: rgba(240,237,232,0.6); }
+  .log-ok   { color: var(--green); }
+  .log-warn { color: var(--orange); }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .left { border-right: none; border-bottom: 1px solid var(--border); }
+    .metrics-row { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 560px) {
+    .metrics-row { grid-template-columns: 1fr; }
+    .topbar { padding: 1rem; }
+    .left, .right { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+      <ellipse cx="16" cy="18" rx="10" ry="12" stroke="#e8c37a" stroke-width="1.5"/>
+      <ellipse cx="16" cy="16" rx="5" ry="6" fill="rgba(232,195,122,0.12)"/>
+      <line x1="10" y1="8" x2="22" y2="8" stroke="#e8c37a" stroke-width="1" opacity="0.3"/>
+    </svg>
+    <h1>Kuluçka Makinesi</h1>
+  </div>
+  <div class="topbar-right">
+    <div class="day-badge">GÜN 3 / 21</div>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      <span>Çevrimiçi</span>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <div class="left">
+
+    <div class="metrics-row">
+      <div class="metric-card temp">
+        <div class="metric-label">Sıcaklık</div>
+        <div class="metric-value">37.5<span class="metric-unit">°C</span></div>
+        <div class="metric-sub">Hedef: 37.5°C &nbsp;<span>Normal</span></div>
+      </div>
+      <div class="metric-card hum">
+        <div class="metric-label">Nem</div>
+        <div class="metric-value">62<span class="metric-unit">%</span></div>
+        <div class="metric-sub">Hedef: 60–65% &nbsp;<span>Normal</span></div>
+      </div>
+      <div class="metric-card motor">
+        <div class="metric-label">Çevirme Motoru</div>
+        <div class="metric-value">AÇIK</div>
+        <div class="metric-sub">Son çevirme: <span>14:22</span></div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-header">
+        <span class="section-title">Sıcaklık grafiği — son 1 saat</span>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Sıcaklık</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Nem</div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg viewBox="0 0 600 180" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+          <line x1="0" y1="30"  x2="600" y2="30"  stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+          <line x1="0" y1="70"  x2="600" y2="70"  stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+          <line x1="0" y1="110" x2="600" y2="110" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+          <line x1="0" y1="150" x2="600" y2="150" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+          <text x="4" y="34"  fill="rgba(107,111,122,0.7)" font-size="10" font-family="DM Mono,monospace">38.5</text>
+          <text x="4" y="74"  fill="rgba(107,111,122,0.7)" font-size="10" font-family="DM Mono,monospace">37.5</text>
+          <text x="4" y="114" fill="rgba(107,111,122,0.7)" font-size="10" font-family="DM Mono,monospace">36.5</text>
+          <text x="4" y="154" fill="rgba(107,111,122,0.7)" font-size="10" font-family="DM Mono,monospace">35.5</text>
+          <defs>
+            <linearGradient id="humGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7ac3e8" stop-opacity="0.15"/>
+              <stop offset="100%" stop-color="#7ac3e8" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="tempGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e8c37a" stop-opacity="0.2"/>
+              <stop offset="100%" stop-color="#e8c37a" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M40,100 L80,95 L120,105 L160,98 L200,102 L240,96 L280,100 L320,94 L360,101 L400,97 L440,103 L480,99 L520,95 L560,100 L560,180 L40,180 Z" fill="url(#humGrad)"/>
+          <path d="M40,100 L80,95 L120,105 L160,98 L200,102 L240,96 L280,100 L320,94 L360,101 L400,97 L440,103 L480,99 L520,95 L560,100" fill="none" stroke="#7ac3e8" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+          <path d="M40,72 L80,68 L120,74 L160,70 L200,67 L240,73 L280,69 L320,72 L360,65 L400,70 L440,68 L480,74 L520,71 L560,73 L560,180 L40,180 Z" fill="url(#tempGrad)"/>
+          <path d="M40,72 L80,68 L120,74 L160,70 L200,67 L240,73 L280,69 L320,72 L360,65 L400,70 L440,68 L480,74 L520,71 L560,73" fill="none" stroke="#e8c37a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <text x="40"  y="175" fill="rgba(107,111,122,0.5)" font-size="9" font-family="DM Mono,monospace" text-anchor="middle">13:30</text>
+          <text x="160" y="175" fill="rgba(107,111,122,0.5)" font-size="9" font-family="DM Mono,monospace" text-anchor="middle">13:45</text>
+          <text x="280" y="175" fill="rgba(107,111,122,0.5)" font-size="9" font-family="DM Mono,monospace" text-anchor="middle">14:00</text>
+          <text x="400" y="175" fill="rgba(107,111,122,0.5)" font-size="9" font-family="DM Mono,monospace" text-anchor="middle">14:15</text>
+          <text x="560" y="175" fill="rgba(107,111,122,0.5)" font-size="9" font-family="DM Mono,monospace" text-anchor="middle">14:30</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="progress-section">
+      <div class="section-header">
+        <span class="section-title">Hedeflere göre durum</span>
+      </div>
+      <div class="prog-row">
+        <span class="prog-label">Sıcaklık</span>
+        <div class="prog-track"><div class="prog-fill" style="width:72%;background:var(--accent)"></div></div>
+        <span class="prog-val">37.5°C</span>
+      </div>
+      <div class="prog-row">
+        <span class="prog-label">Nem</span>
+        <div class="prog-track"><div class="prog-fill" style="width:62%;background:var(--accent2)"></div></div>
+        <span class="prog-val">62%</span>
+      </div>
+      <div class="prog-row">
+        <span class="prog-label">Süre</span>
+        <div class="prog-track"><div class="prog-fill" style="width:14%;background:var(--green)"></div></div>
+        <span class="prog-val">3/21 gün</span>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="right">
+
+    <div class="cam-card">
+      <div class="cam-header">
+        <span class="section-title" style="font-size:12px;">Kamera</span>
+        <div class="rec-badge"><div class="rec-dot"></div><span>Bekliyor</span></div>
+      </div>
+      <div class="cam-body">
+        <div class="cam-corner tl"></div>
+        <div class="cam-corner tr"></div>
+        <div class="cam-corner bl"></div>
+        <div class="cam-corner br"></div>
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+          <rect x="4" y="14" width="40" height="28" rx="4" stroke="white" stroke-width="1.5"/>
+          <circle cx="24" cy="28" r="7" stroke="white" stroke-width="1.5"/>
+          <path d="M16 14l3-6h10l3 6" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="38" cy="20" r="2" fill="white"/>
+        </svg>
+        <span class="cam-offline-text">ESP32-CAM bağlı değil</span>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <div class="section-header" style="margin-bottom:10px;">
+        <span class="section-title" style="font-size:12px;">Sistem bilgileri</span>
+      </div>
+      <div class="info-row"><span class="info-key">Cihaz</span><span class="info-val">ESP32-WROOM</span></div>
+      <div class="info-row"><span class="info-key">Broker</span><span class="info-val">hivemq.cloud</span></div>
+      <div class="info-row"><span class="info-key">Topic</span><span class="info-val">kulucka/durum</span></div>
+      <div class="info-row"><span class="info-key">Sinyal</span><span class="info-val ok">-52 dBm</span></div>
+      <div class="info-row"><span class="info-key">Uptime</span><span class="info-val">3g 02s 14d</span></div>
+      <div class="info-row"><span class="info-key">Son veri</span><span class="info-val ok">14:32:05</span></div>
+      <div class="info-row"><span class="info-key">Motor çevirme</span><span class="info-val">Her 4 saatte</span></div>
+      <div class="info-row"><span class="info-key">Isıtıcı</span><span class="info-val ok">Aktif</span></div>
+    </div>
+
+    <div class="log-card">
+      <div class="log-title">Sistem logu</div>
+      <div class="log-lines">
+        <div class="log-line"><span class="log-time">14:32:05</span><span class="log-msg log-ok">Veri alındı: temp=37.5 hum=62</span></div>
+        <div class="log-line"><span class="log-time">14:30:01</span><span class="log-msg">Motor çevirme tamamlandı</span></div>
+        <div class="log-line"><span class="log-time">14:28:00</span><span class="log-msg log-warn">Nem: 58% — düşük</span></div>
+        <div class="log-line"><span class="log-time">14:22:00</span><span class="log-msg">Motor çevirme başladı</span></div>
+        <div class="log-line"><span class="log-time">14:20:03</span><span class="log-msg log-ok">Veri alındı: temp=37.4 hum=61</span></div>
+        <div class="log-line"><span class="log-time">14:00:00</span><span class="log-msg">Sistem aktif, bağlantı kuruldu</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>
